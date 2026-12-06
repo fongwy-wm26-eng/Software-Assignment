@@ -1,0 +1,74 @@
+[
+  {
+    "cust_id": "C001",
+    "name": "Kenji Skye",
+    "contact": "0127910219",
+    "active": true
+  },
+  {
+    "cust_id": "C002",
+    "name": "Winter Moon",
+    "contact": "1234567890",
+    "active": true
+  },
+  {
+    "cust_id": "C003",
+    "name": "Hikaru Utada",
+    "contact": "0127435749",
+    "active": true
+  },
+  {
+    "cust_id": "C004",
+    "name": "Winston Key",
+    "contact": "039292191",
+    "active": true
+  },
+  {
+    "cust_id": "C005",
+    "name": "Wowow Guy",
+    "contact": "123456789",
+    "active": true
+  },
+  {
+    "cust_id": "C006",
+    "name": "Old guy",
+    "contact": "0176710219",
+    "active": false
+  },
+  {
+    "cust_id": "C007",
+    "name": "Test Seven",
+    "contact": "123456789",
+    "active": true
+  },
+  {
+    "cust_id": "C008",
+    "name": "Test Eight",
+    "contact": "123456789",
+    "active": true
+  },
+  {
+    "cust_id": "C009",
+    "name": "Test Nine",
+    "contact": "123456789",
+    "active": true
+  },
+  {
+    "cust_id": "C010",
+    "name": "Test Ten",
+    "contact": "123456789",
+    "active": true
+  },
+  {
+    "cust_id": "C011",
+    "name": "Test Eleven",
+    "contact": "123456789",
+    "active": true
+  },
+  {
+    "cust_id": "C012",
+    "name": "Test Twelve",
+    "contact": "123456789",
+    "active": true
+  }
+]
