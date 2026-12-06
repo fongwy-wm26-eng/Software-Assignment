@@ -40,12 +40,14 @@ class Record(ABC):
 
 # ONE customer I need to register
 class Customer(Record):
+    # Initialise attributes to a single Customer
     def __init__(self,cust_id,name,contact,active=True):
         self.__cust_id = cust_id
         self.name = name
         self.contact = contact
         self.__active = active
 
+    # Use this to get the current object's cust_id
     def get_id(self):
         return self.__cust_id
 
@@ -53,12 +55,15 @@ class Customer(Record):
         """ Translates (self) from an object to dictionary."""
         return {"cust_id": self.__cust_id, "name": self.name, "contact": self.contact, "active": self.__active}
 
+    # Returns True or False. False means the customer is already deleted 
     def is_active(self):
         return self.__active
 
     def deactivate(self):
         self.__active = False
 
+    # This returns the customer data in the format of a single row.
+    # Used for printing
     def __str__(self):
         """ Translates (self) from an object to string format for printing"""
         return f"{self.__cust_id:<10}{self.name:<32}{self.contact}"
@@ -243,4 +248,5 @@ class CustomerModel(JsonModel):
 
 """ KHAI SIANG CAN TRY TO EDIT YOUR ORIGINAL CODE INTO THIS PART, THIS CLASS IS FOR MANIPULATING YOUR order.json FILE, NOT DATA"""
 class OrderModel(JsonModel):
+
     
