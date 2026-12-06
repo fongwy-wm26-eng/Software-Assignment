@@ -1,0 +1,115 @@
+from tkinter import *
+from tkinter import messagebox
+from models import CustomerModel
+
+class CustomerGUI:
+    def __init__(self,window):
+        window.title("Laundry Assistant - Customers")
+        window.config(padx = 10, pady = 10) # Keeps space for the edges
+        self.model = CustomerModel()    # Connects the GUI and the backend together
+        self.shown = []                 # This is the object parrarel to the listbox
+
+        self.cust_id = StringVar()
+        self.name = StringVar()
+        self.contact = StringVar()
+
+        # The Map
+        Label(window, text="Customer ID:").grid(row=1, column=1, sticky=W)
+        Entry(window, textvariable=self.cust_id, state="readonly").grid(row=1, column=2)
+        Label(window, text="Name:").grid(row=2, column=1, sticky=W)
+        Entry(window, textvariable=self.name).grid(row=2, column=2) 
+        Label(window, text="Contact:").grid(row=3, column=1, sticky=W)
+        Entry(window, textvariable=self.contact).grid(row=3, column=2)
+
+        """ 
+        Each button calls its own method: no brackets after the method name
+        Use frame here to group the buttons together
+        """
+        btn_frame = Frame(window)
+        btn_frame.grid(row=4, column=1, columnspan=2, pady=10)
+
+        Button(btn_frame, text="Add", width=10, command=self.add_customer).grid(row=0, column=0, padx=5, pady=4)
+        Button(btn_frame, text="Update", width=10, command=self.update_customer).grid(row=0, column=1, padx=5, pady=4)
+        Button(btn_frame, text="Delete", width=10, command=self.delete_customer).grid(row=1, column=0, padx=5, pady=4)
+        Button(btn_frame, text="Clear", width=10, command=self.clear_form).grid(row=1, column=1, padx=5, pady=4)
+        Label(btn_frame, text="* New Customer ID will be auto-generated.",).grid(row=2, column=0,columnspan=2, pady=6)
+
+        # Header to indicate ID, Name and Contact
+        header = f"{'ID':<10}{'Name':<32}{'Contact'}"
+        Label(window,text = header, font=("Consolas", 10)).grid(row = 1, column=3, sticky=W, padx=10)
+
+        # The list on the right; clicking a line calls on_select
+        self.listbox = Listbox(window, width=70, font=("Consolas",10))
+        self.listbox.grid(row=2, column=3, rowspan=5, padx=10, pady=10)
+        self.listbox.bind("<<ListboxSelect>>", self.on_select)
+
+        self.show_list()
+        window.update_idletasks()
+        window.minsize(window.winfo_width(), window.winfo_height())
+
+    def show_list(self):
+        self.shown = self.model.get_active()
+        # Clean the listbox first
+        self.listbox.delete(0,END)
+        for s in self.shown:
+            # END means putting it at the end idex, which on the next loop, puts it at the end too, so its automatically sorted? sort of.
+            self.listbox.insert(END, str(s))
+
+    def on_select(self,event):
+        selection = self.listbox.curselection() # Returns "all" of the line numbers selected. Do we only need one here?
+        if len(selection) == 0:
+            return
+        s = self.shown[selection[0]]                # line 0 -> self.shown[0]
+        self.cust_id.set(s.get_id())
+        self.name.set(s.name)
+        self.contact.set(s.contact)
+
+    def add_customer(self):
+        error = self.model.add_customer(self.name.get(),self.contact.get())
+        if error != "":
+            messagebox.showerror("Add", error)          
+            return                                          # The difference between showerror and showinfo is basically the icon lol.
+        messagebox.showinfo("Add", "Customer Added!!") 
+        # Updates the list on the right
+        self.clear_form()
+        self.show_list()
+
+    def update_customer(self):
+        if self.cust_id.get() == "":
+            messagebox.showwarning("Update", "Click a customer first :))")
+            return
+        error = self.model.update_customer(self.cust_id.get(),self.name.get(),self.contact.get())
+        if error != "":
+            messagebox.showerror("Update", error)
+            return
+        messagebox.showinfo("Update", "Customer successfully updated! Yay!!")
+        self.clear_form()
+        self.show_list()
+
+    def delete_customer(self):
+        if self.cust_id.get() == "":
+            messagebox.showwarning("Delete", "Click a customer first :))")
+            return
+        if not messagebox.askyesno("Delete?", "Delete " + self.cust_id.get() + " ?"):
+            return
+        error = self.model.delete_customer(self.cust_id.get())
+        if error != "":
+            messagebox.showerror("Delete", error)
+            return
+        messagebox.showinfo("Delete", "Customer successfully deleted! Bai Bai!")
+        self.clear_form()
+        self.show_list()
+
+    def clear_form(self):
+        self.cust_id.set("")
+        self.name.set("")
+        self.contact.set("")
+
+
+        
+            
+# Test run 
+if __name__ == "__main__":
+    window = Tk()
+    CustomerGUI(window)
+    window.mainloop()
