@@ -1,5 +1,5 @@
 """
-models.py - entity classes and model classes for Laundry Assistant App.
+models.py - entity classes and model classes for Laundry Asistant App.
 Author : Wong Zi Quan (26WMD09464)
 Rule   : NO tkinter in this file. Models store data and check rules; they never draw anything.
 """
@@ -46,7 +46,21 @@ class Customer(Record):
         """ Translates (self) from an object to string format for printing"""
         return f"{self.__cust_id:<10}{self.name:<32}{self.contact}"
     
-         
+""" KHAI SIANG PUT ALL YOUR FUNCTION FOR ORDERS HERE （这边是你的底层逻辑) """
+class Order(Record):
+    """ The format for ONE order """
+    def __init__(self,order_ID,customer_ID,weight,service,status):
+        self.__order_ID = order_ID
+        self.__customer_ID = customer_ID
+        self.weight = weight
+        self.service = service
+        self.status = status
 
+    def get_id(self):
+        return self.__order_ID
+
+    def to_dict(self):
+        return {"order_ID": self.order_ID, "customer_ID" : self.customer_ID, 
+                "weight" : self.weight, "service" : self.service, "status": self.status}
 
      
