@@ -70,7 +70,9 @@ class Customer(Record):
 
 class Order(Record):
     """One laundry order record."""
-    def __init__(self, order_ID, customer_ID, weight, service, status="Pending", active=True):
+    PAYMENT_STATUS = "Unpaid"
+
+    def __init__(self, order_ID, customer_ID, weight, service, status="Pending", active=True,):
         self.__order_ID = order_ID
         self.__customer_ID = customer_ID
         self.weight = weight
@@ -93,6 +95,7 @@ class Order(Record):
             "service": self.service,
             "status": self.status,
             "active": self.__active,
+            "Payment_Status": self.PAYMENT_STATUS,
         }
 
     def is_active(self):
