@@ -54,11 +54,11 @@ class CustomerGUI:
         # Clean the listbox first
         self.listbox.delete(0,END)
         for s in self.shown:
-            # END means putting it at the end idex, which on the next loop, puts it at the end too, so its automatically sorted? sort of.
+            # END means putting it at the end idex, which on the next loop, puts it at the end too.
             self.listbox.insert(END, str(s))
 
     def on_select(self,event):
-        selection = self.listbox.curselection() # Returns "all" of the line numbers selected. Do we only need one here?
+        selection = self.listbox.curselection() # Returns the listbox index of the line selected.
         if len(selection) == 0:
             return
         s = self.shown[selection[0]]                # line 0 -> self.shown[0]
@@ -70,7 +70,7 @@ class CustomerGUI:
         error = self.model.add_customer(self.name.get(),self.contact.get())
         if error != "":
             messagebox.showerror("Add", error)          
-            return                                          # The difference between showerror and showinfo is basically the icon lol.
+            return                                          
         messagebox.showinfo("Add", "Customer Added!!") 
         # Updates the list on the right
         self.clear_form()
