@@ -1,0 +1,243 @@
+import os
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from models import CustomerModel, OrderModel
+
+
+class LaundryOrderModule:
+    def __init__(self, window):
+        self.window = window
+        self.window.title("Laundry Service Assistant - Order Module")
+        self.window.geometry("880x480")
+        self.window.resizable(True, True)
+        self.window.configure(bg="#CDE1FF")
+
+        self.customer_model = CustomerModel()
+        self.model = OrderModel(self.customer_model)
+        self.logo_img = tk.PhotoImage(
+            file=os.path.join(os.path.dirname(__file__), "logo.png")
+        ).subsample(16, 16)
+        self.window.iconphoto(False, self.logo_img)
+
+        left_frame = tk.LabelFrame(
+            window, text="Order Details", padx=15, pady=15,
+            font=("Arial", 10, "bold")
+        )
+        left_frame.pack(side="left", fill="y", padx=(20, 10), pady=20)
+
+        tk.Label(left_frame, text="Order ID:").grid(row=0, column=0, sticky="w", pady=8)
+        self.oid_var = tk.StringVar()
+        tk.Entry(
+            left_frame, textvariable=self.oid_var, width=22, state="readonly"
+        ).grid(row=0, column=1, pady=8)
+
+        tk.Label(left_frame, text="Customer ID:").grid(row=1, column=0, sticky="w", pady=8)
+        self.cid_var = tk.StringVar()
+        customer_ids = [customer.get_id() for customer in self.customer_model.get_active()]
+        self.cid_combo = ttk.Combobox(
+            left_frame, textvariable=self.cid_var, values=customer_ids, width=19
+        )
+        self.cid_combo.grid(row=1, column=1, pady=8)
+
+        tk.Label(left_frame, text="Weight (0.1-99.9 kg):").grid(
+            row=2, column=0, sticky="w", pady=8
+        )
+        self.weight_var = tk.StringVar()
+        tk.Entry(left_frame, textvariable=self.weight_var, width=22).grid(
+            row=2, column=1, pady=8
+        )
+
+        tk.Label(left_frame, text="Service:").grid(row=3, column=0, sticky="w", pady=8)
+        self.service_var = tk.StringVar()
+        self.service_combo = ttk.Combobox(
+            left_frame,
+            textvariable=self.service_var,
+            values=OrderModel.SERVICES,
+            state="readonly",
+            width=19,
+        )
+        self.service_combo.grid(row=3, column=1, pady=8)
+
+        tk.Label(left_frame, text="Status:").grid(row=4, column=0, sticky="w", pady=8)
+        self.status_var = tk.StringVar(value="Pending")
+        tk.Entry(
+            left_frame, textvariable=self.status_var, width=22, state="readonly"
+        ).grid(row=4, column=1, pady=8)
+
+        button_frame = tk.Frame(left_frame)
+        button_frame.grid(row=5, column=0, columnspan=2, pady=20)
+        tk.Button(
+            button_frame, text="Create Order", width=13, bg="#4CAF50", fg="white",
+            command=self.create_order
+        ).grid(row=0, column=0, padx=5, pady=5)
+        tk.Button(
+            button_frame, text="Update Order", width=13, bg="#2196F3", fg="white",
+            command=self.update_order
+        ).grid(row=0, column=1, padx=5, pady=5)
+        tk.Button(
+            button_frame, text="Delete Order", width=13, bg="#f44336", fg="white",
+            command=self.delete_order
+        ).grid(row=1, column=0, padx=5, pady=5)
+        tk.Button(
+            button_frame, text="Clear / Reset", width=13, command=self.reset_form
+        ).grid(row=1, column=1, padx=5, pady=5)
+
+        right_frame = tk.LabelFrame(
+            window, text="Order List", padx=10, pady=10,
+            font=("Arial", 10, "bold")
+        )
+        right_frame.pack(side="right", fill="both", expand=True, padx=(10, 20), pady=20)
+
+        search_bar = tk.Frame(right_frame)
+        search_bar.pack(fill="x", pady=(0, 10))
+        tk.Label(search_bar, text="Search Order ID:").pack(side="left")
+        self.search_var = tk.StringVar()
+        tk.Entry(search_bar, textvariable=self.search_var, width=15).pack(
+            side="left", padx=5
+        )
+        tk.Button(search_bar, text="Search", command=self.search_order).pack(
+            side="left", padx=3
+        )
+        tk.Button(search_bar, text="View All", command=self.refresh_table).pack(
+            side="left", padx=3
+        )
+
+        columns = ("order_ID", "customer_ID", "weight", "service", "status")
+        self.tree = ttk.Treeview(right_frame, columns=columns, show="headings", height=20)
+        headings = {
+            "order_ID": ("Order ID", 80),
+            "customer_ID": ("Customer ID", 95),
+            "weight": ("Weight (kg)", 90),
+            "service": ("Service", 100),
+            "status": ("Status", 100),
+        }
+        for column, (heading, width) in headings.items():
+            self.tree.heading(column, text=heading)
+            self.tree.column(column, width=width, anchor="center")
+        self.tree.pack(fill="both", expand=True)
+        self.tree.bind("<<TreeviewSelect>>", self.on_row_select)
+
+        self.refresh_table()
+        self.reset_form()
+
+    def reset_form(self):
+        self.oid_var.set(self.model.next_id() or "N/A")
+        self.cid_var.set("")
+        self.weight_var.set("")
+        self.service_var.set("")
+        self.status_var.set("Pending")
+
+    def create_order(self):
+        order_id = self.model.next_id()
+        error = self.model.add_order(
+            self.cid_var.get().strip().upper(),
+            self.weight_var.get().strip(),
+            self.service_var.get().strip(),
+        )
+        if error:
+            messagebox.showerror("Create Order", error)
+            return
+
+        self.refresh_table()
+        self.reset_form()
+        messagebox.showinfo("Success", f"Order '{order_id}' created successfully!")
+
+    def update_order(self):
+        order_id = self.oid_var.get().strip().upper()
+        if not order_id or order_id == "N/A":
+            messagebox.showwarning("Update Order", "Select an order from the list first.")
+            return
+        if not messagebox.askyesno(
+            "Confirm Update", f"Are you sure you want to update Order '{order_id}'?"
+        ):
+            return
+
+        error = self.model.update_order(
+            order_id,
+            self.cid_var.get().strip().upper(),
+            self.weight_var.get().strip(),
+            self.service_var.get().strip(),
+        )
+        if error:
+            messagebox.showerror("Update Order", error)
+            return
+
+        self.refresh_table()
+        messagebox.showinfo("Success", f"Order '{order_id}' updated successfully!")
+
+    def delete_order(self):
+        order_id = self.oid_var.get().strip().upper()
+        if not order_id or order_id == "N/A":
+            messagebox.showwarning("Delete Order", "Select an order from the list first.")
+            return
+        if not messagebox.askyesno(
+            "Delete Order", f"Are you sure you want to delete Order '{order_id}'?"
+        ):
+            return
+
+        error = self.model.delete_order(order_id)
+        if error:
+            messagebox.showerror("Delete Order", error)
+            return
+
+        self.refresh_table()
+        self.reset_form()
+        messagebox.showinfo("Deleted", f"Order '{order_id}' has been deleted.")
+
+    def search_order(self):
+        order_id = self.search_var.get().strip().upper()
+        if not order_id:
+            messagebox.showwarning("Search Order", "Please enter an Order ID to search.")
+            return
+
+        order = self.model.find(order_id)
+        if order is None or not order.is_active():
+            messagebox.showinfo("Not Found", f"No order found with ID '{order_id}'.")
+            return
+
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        self.tree.insert(
+            "", "end",
+            values=(
+                order.get_id(), order.customer_id, order.weight,
+                order.service, order.status
+            ),
+        )
+        self.fill_form(order)
+
+    def refresh_table(self):
+        self.search_var.set("")
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        for order in self.model.get_active():
+            self.tree.insert(
+                "", "end",
+                values=(
+                    order.get_id(), order.customer_id, order.weight,
+                    order.service, order.status
+                ),
+            )
+
+    def on_row_select(self, event):
+        selection = event.widget.selection()
+        if not selection:
+            return
+        order_id = event.widget.item(selection[0], "values")[0]
+        order = self.model.find(order_id)
+        if order is not None:
+            self.fill_form(order)
+
+    def fill_form(self, order):
+        self.oid_var.set(order.get_id())
+        self.cid_var.set(order.customer_id)
+        self.weight_var.set(str(order.weight))
+        self.service_var.set(order.service)
+        self.status_var.set(order.status)
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = LaundryOrderModule(root)
+    root.mainloop()
