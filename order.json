@@ -5,7 +5,8 @@
     "weight": 3.5,
     "service": "Washing",
     "status": "Pending",
-    "active": true
+    "active": true,
+    "Payment_status": "Unpaid"
   },
   {
     "order_ID": "O002",
@@ -13,7 +14,8 @@
     "weight": 2.0,
     "service": "Drying",
     "status": "Pending",
-    "active": true
+    "active": true,
+    "Payment_status": "Unpaid"
   },
   {
     "order_ID": "O003",
@@ -21,7 +23,8 @@
     "weight": 5.0,
     "service": "Ironing",
     "status": "Pending",
-    "active": true
+    "active": true,
+    "Payment_status": "Unpaid"
   },
   {
     "order_ID": "O004",
@@ -29,7 +32,8 @@
     "weight": 4.0,
     "service": "Washing",
     "status": "Pending",
-    "active": true
+    "active": true,
+    "Payment_status": "Unpaid"
   },
   {
     "order_ID": "O005",
@@ -37,6 +41,7 @@
     "weight": 6.0,
     "service": "Drying",
     "status": "Pending",
-    "active": true
+    "active": true,
+    "Payment_status": "Unpaid"
   }
 ]
