@@ -43,7 +43,9 @@ class CustomerGUI:
         self.listbox.grid(row=2, column=3, rowspan=5, padx=10, pady=10)
         self.listbox.bind("<<ListboxSelect>>", self.on_select)
 
+        # Prints the Listbox on startup
         self.show_list()
+        # Limits the de-expansion of the window
         window.update_idletasks()
         window.minsize(window.winfo_width(), window.winfo_height())
 
