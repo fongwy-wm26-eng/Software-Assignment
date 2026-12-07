@@ -1,0 +1,42 @@
+[
+  {
+    "order_ID": "O001",
+    "customer_ID": "C001",
+    "weight": 3.5,
+    "service": "Washing",
+    "status": "Pending",
+    "active": true
+  },
+  {
+    "order_ID": "O002",
+    "customer_ID": "C001",
+    "weight": 2.0,
+    "service": "Drying",
+    "status": "Pending",
+    "active": true
+  },
+  {
+    "order_ID": "O003",
+    "customer_ID": "C002",
+    "weight": 5.0,
+    "service": "Ironing",
+    "status": "Pending",
+    "active": true
+  },
+  {
+    "order_ID": "O004",
+    "customer_ID": "C003",
+    "weight": 4.0,
+    "service": "Washing",
+    "status": "Pending",
+    "active": true
+  },
+  {
+    "order_ID": "O005",
+    "customer_ID": "C004",
+    "weight": 6.0,
+    "service": "Drying",
+    "status": "Pending",
+    "active": true
+  }
+]
