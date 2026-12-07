@@ -7,9 +7,8 @@ import json
 import os
 from abc import ABC, abstractmethod
 
-# File directory
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+# JSON files are stored beside the application modules.
+DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Custom error handling for failed file operations.
 class DataFileError(Exception):
@@ -69,10 +68,9 @@ class Customer(Record):
         """ Translates (self) from an object to string format for printing"""
         return f"{self.__cust_id:<10}{self.name:<32}{self.contact}"
 
-""" KHAI SIANG CAN TRY TO EDIT YOUR CODE INTO THIS CLASS, THIS IS FOR ONE order ONLY, you can refer my class above, very simmilar one. """
 class Order(Record):
-    """ The format for ONE order """
-    def __init__(self,order_ID,customer_ID,weight,service,status="Pending",active=True):
+    """One laundry order record."""
+    def __init__(self, order_ID, customer_ID, weight, service, status="Pending", active=True):
         self.__order_ID = order_ID
         self.__customer_ID = customer_ID
         self.weight = weight
@@ -83,15 +81,30 @@ class Order(Record):
     def get_id(self):
         return self.__order_ID
 
+    @property
+    def customer_id(self):
+        return self.__customer_ID
+
     def to_dict(self):
-        return {"order_ID": self.__order_ID, "customer_ID" : self.__customer_ID, 
-                "weight" : self.weight, "service" : self.service, "status": self.status, "active": self.__active}
+        return {
+            "order_ID": self.__order_ID,
+            "customer_ID": self.__customer_ID,
+            "weight": self.weight,
+            "service": self.service,
+            "status": self.status,
+            "active": self.__active,
+        }
 
     def is_active(self):
         return self.__active
 
     def deactivate(self):
         self.__active = False
+
+    def update_details(self, customer_id, weight, service):
+        self.__customer_ID = customer_id
+        self.weight = weight
+        self.service = service
 
 
 
@@ -179,7 +192,7 @@ class CustomerModel(JsonModel):
     """ This is the rules for Customers FILE!!! """
 
     def __init__(self):
-        super().__init__("customers.json")
+        super().__init__("customer.json")
 
     def from_dict(self,d):
         return  Customer(d["cust_id"], d["name"], d["contact"],d.get("active", True))
@@ -247,7 +260,78 @@ class CustomerModel(JsonModel):
             return "Customer not found."
         return ""
 
-""" KHAI SIANG CAN TRY TO EDIT YOUR ORIGINAL CODE INTO THIS PART, THIS CLASS IS FOR MANIPULATING YOUR order.json FILE, NOT DATA"""
 class OrderModel(JsonModel):
+    """Order rules and persistence for the order JSON file."""
+
+    SERVICES = ("Washing", "Drying", "Ironing")
+
+    def __init__(self, customer_model=None):
+        self.customer_model = customer_model or CustomerModel()
+        super().__init__("order.json")
+
+    def from_dict(self, d):
+        return Order(
+            d["order_ID"],
+            d["customer_ID"],
+            d["weight"],
+            d["service"],
+            d.get("status", "Pending"),
+            d.get("active", True),
+        )
+
+    def next_id(self):
+        highest = 0
+        for record in self._records:
+            order_id = record.get_id()
+            if order_id.startswith("O") and order_id[1:].isdigit():
+                highest = max(highest, int(order_id[1:]))
+        if highest >= 999:
+            return None
+        return f"O{highest + 1:03d}"
+
+    def validate(self, customer_id, weight, service):
+        customer = self.customer_model.find(customer_id)
+        if customer is None or not customer.is_active():
+            return "Customer not found."
+
+        try:
+            weight = float(weight)
+        except (TypeError, ValueError):
+            return "Weight must be 0.1 - 99.9 with at most 1 decimal place."
+        if not 0.1 <= weight <= 99.9 or round(weight, 1) != weight:
+            return "Weight must be 0.1 - 99.9 with at most 1 decimal place."
+
+        if service not in self.SERVICES:
+            return "Please select a valid service."
+        return ""
+
+    def add_order(self, customer_id, weight, service):
+        error = self.validate(customer_id, weight, service)
+        if error:
+            return error
+
+        order_id = self.next_id()
+        if order_id is None:
+            return "Maximum order limit (999) reached."
+        self.add(Order(order_id, customer_id, float(weight), service))
+        return ""
+
+    def update_order(self, order_id, customer_id, weight, service):
+        order = self.find(order_id)
+        if order is None or not order.is_active():
+            return "Order not found."
+
+        error = self.validate(customer_id, weight, service)
+        if error:
+            return error
+
+        order.update_details(customer_id, float(weight), service)
+        self.save()
+        return ""
+
+    def delete_order(self, order_id):
+        if not self.delete(order_id):
+            return "Order not found."
+        return ""
 
     
