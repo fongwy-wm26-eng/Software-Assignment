@@ -5,41 +5,50 @@ from models import CustomerModel
 class CustomerGUI:
     def __init__(self,window):
         window.title("Laundry Assistant - Customers")
-        window.config(padx = 10, pady = 10) # Keeps space for the edges
+        window.config(padx = 10, pady = 20) # Keeps space for the edges
+        window.config(bg="#CDE1FF")
         self.model = CustomerModel()    # Connects the GUI and the backend together
-        self.shown = []                 # This is the object parrarel to the listbox
+        self.shown = []                 # This is the object parallel to the listbox
+        BG = "#CDE1FF"
 
         self.cust_id = StringVar()
         self.name = StringVar()
         self.contact = StringVar()
 
         # The Map
-        Label(window, text="Customer ID:").grid(row=1, column=1, sticky=W)
+        Label(window, bg=BG, text="Customer ID:", font = ("Segoe UI", 10)).grid(row=1, column=1, sticky=W)
         Entry(window, textvariable=self.cust_id, state="readonly").grid(row=1, column=2)
-        Label(window, text="Name:").grid(row=2, column=1, sticky=W)
+        Label(window, bg=BG, text="Name:", font = ("Segoe UI", 10)).grid(row=2, column=1, sticky=W)
         Entry(window, textvariable=self.name).grid(row=2, column=2) 
-        Label(window, text="Contact:").grid(row=3, column=1, sticky=W)
+        Label(window, bg=BG, text="Contact:", font = ("Segoe UI", 10)).grid(row=3, column=1, sticky=W)
         Entry(window, textvariable=self.contact).grid(row=3, column=2)
 
         """ 
-        Each button calls its own method: no brackets after the method name
+        Each button calls its own method by using handle_action
         Use frame here to group the buttons together
         """
         btn_frame = Frame(window)
+        btn_frame.config(bg=BG,)
         btn_frame.grid(row=4, column=1, columnspan=2, pady=10)
+        btn_style = {"width": 10, "relief": "flat", "bd": 0, "pady": 4, "cursor": "hand2"} # Button style to look less jagged
 
-        Button(btn_frame, text="Add", width=10, command=self.add_customer).grid(row=0, column=0, padx=5, pady=4)
-        Button(btn_frame, text="Update", width=10, command=self.update_customer).grid(row=0, column=1, padx=5, pady=4)
-        Button(btn_frame, text="Delete", width=10, command=self.delete_customer).grid(row=1, column=0, padx=5, pady=4)
-        Button(btn_frame, text="Clear", width=10, command=self.clear_form).grid(row=1, column=1, padx=5, pady=4)
-        Label(btn_frame, text="* New Customer ID will be auto-generated.",).grid(row=2, column=0,columnspan=2, pady=6)
+        Button(btn_frame, text="Add", width=10, bg = "#2E7D32", fg = "white", activebackground="#1B5E20", activeforeground="white",
+               command=lambda:self.handle_action("add") **btn_style).grid(row=0, column=0, padx=5, pady=4)
+        Button(btn_frame, text="Update", width=10, bg = "#1565C0", fg = "white", activebackground="#0D47A1", activeforeground="white",
+               command=lambda:self.handle_action("update") **btn_style).grid(row=0, column=1, padx=5, pady=4)
+        Button(btn_frame, text="Delete", width=10, bg = "#C62828", fg="white", activebackground="#8E0000", activeforeground="white",
+               command=lambda:self.handle_action("delete") **btn_style).grid(row=1, column=0, padx=5, pady=4)
+        Button(btn_frame, text="Clear", width=10, bg = "#E0E0E0", fg = "#212121", activebackground="#BDBDBD",activeforeground="#212121",
+               command=lambda:self.handle_action("clear") **btn_style).grid(row=1, column=1, padx=5, pady=4)
+        Label(btn_frame, bg=BG,text="* New Customer ID will be auto-generated.",font = ("Segoe UI", 10, "bold")).grid(row=2, column=0,columnspan=2, pady=6)
 
         # Header to indicate ID, Name and Contact
         header = f"{'ID':<10}{'Name':<32}{'Contact'}"
-        Label(window,text = header, font=("Consolas", 10)).grid(row = 1, column=3, sticky=W, padx=10)
+        Label(window,bg = BG, text = header, font=("Consolas", 10)).grid(row = 1, column=3, sticky=W, padx=10)
+        
 
         # The list on the right; clicking a line calls on_select
-        self.listbox = Listbox(window, width=70, font=("Consolas",10))
+        self.listbox = Listbox(window, width=64, font=("Consolas",10))
         self.listbox.grid(row=2, column=3, rowspan=5, padx=10, pady=10)
         self.listbox.bind("<<ListboxSelect>>", self.on_select)
 
@@ -47,15 +56,28 @@ class CustomerGUI:
         self.show_list()
         # Limits the de-expansion of the window
         window.update_idletasks()
-        window.minsize(window.winfo_width(), window.winfo_height())
+        window.minsize(window.winfo_width(), 260)
 
     def show_list(self):
         self.shown = self.model.get_active()
         # Clean the listbox first
         self.listbox.delete(0,END)
         for s in self.shown:
-            # END means putting it at the end idex, which on the next loop, puts it at the end too.
+            # Stacks Entries from Top to Bottom.
             self.listbox.insert(END, str(s))
+
+    def handle_action(self,action):
+        match action:
+            case "add":
+                self.add_customer()
+            case "update":
+                self.update_customer()
+            case "delete":
+                self.delete_customer()
+            case "clear":
+                self.clear_form()
+            case _:
+                messagebox.showerror("Error", f"Unknown action: {action}")
 
     def on_select(self,event):
         selection = self.listbox.curselection() # Returns the listbox index of the line selected.
