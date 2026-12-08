@@ -23,6 +23,9 @@ class CustomerGUI:
         Label(window, bg=BG, text="Contact:", font = ("Segoe UI", 10)).grid(row=3, column=1, sticky=W)
         Entry(window, textvariable=self.contact).grid(row=3, column=2)
 
+        # On startup show next_id
+        self.cust_id.set(self.model.next_id() or "")
+
         """ 
         Each button calls its own method by using handle_action
         Use frame here to group the buttons together
@@ -30,16 +33,15 @@ class CustomerGUI:
         btn_frame = Frame(window)
         btn_frame.config(bg=BG,)
         btn_frame.grid(row=4, column=1, columnspan=2, pady=10)
-        btn_style = {"width": 10, "relief": "flat", "bd": 0, "pady": 4, "cursor": "hand2"} # Button style to look less jagged
 
         Button(btn_frame, text="Add", width=10, bg = "#2E7D32", fg = "white", activebackground="#1B5E20", activeforeground="white",
-               command=lambda:self.handle_action("add") **btn_style).grid(row=0, column=0, padx=5, pady=4)
+               command=lambda:self.handle_action("add")).grid(row=0, column=0, padx=5, pady=4)
         Button(btn_frame, text="Update", width=10, bg = "#1565C0", fg = "white", activebackground="#0D47A1", activeforeground="white",
-               command=lambda:self.handle_action("update") **btn_style).grid(row=0, column=1, padx=5, pady=4)
+               command=lambda:self.handle_action("update")).grid(row=0, column=1, padx=5, pady=4)
         Button(btn_frame, text="Delete", width=10, bg = "#C62828", fg="white", activebackground="#8E0000", activeforeground="white",
-               command=lambda:self.handle_action("delete") **btn_style).grid(row=1, column=0, padx=5, pady=4)
+               command=lambda:self.handle_action("delete")).grid(row=1, column=0, padx=5, pady=4)
         Button(btn_frame, text="Clear", width=10, bg = "#E0E0E0", fg = "#212121", activebackground="#BDBDBD",activeforeground="#212121",
-               command=lambda:self.handle_action("clear") **btn_style).grid(row=1, column=1, padx=5, pady=4)
+               command=lambda:self.handle_action("clear")).grid(row=1, column=1, padx=5, pady=4)
         Label(btn_frame, bg=BG,text="* New Customer ID will be auto-generated.",font = ("Segoe UI", 10, "bold")).grid(row=2, column=0,columnspan=2, pady=6)
 
         # Header to indicate ID, Name and Contact
@@ -125,7 +127,7 @@ class CustomerGUI:
         self.show_list()
 
     def clear_form(self):
-        self.cust_id.set("")
+        self.cust_id.set(self.model.next_id())
         self.name.set("")
         self.contact.set("")
 
