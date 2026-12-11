@@ -222,16 +222,6 @@ class SummaryOrderModel(OrderModel):
             order.PAYMENT_STATUS = d["Payment_status"]
         return order
 
-
-class ReportModel(JsonModel):
-    """Report rules and persistence for the report JSON file."""
-
-    def __init__(self, order_model=None):
-        self.order_model = order_model or SummaryOrderModel()
-        self.customer_model = self.order_model.customer_model
-        self.__json_path = os.path.join(DATA_DIR, REPORT_FILE)    # private: only load/save_to_json use it
-        super().__init__(REPORT_FILE)
-
     # ---------------- reading and writing the JSON file ----------------
 
     def load_from_json(self):
