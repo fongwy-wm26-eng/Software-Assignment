@@ -675,7 +675,7 @@ class PaymentModel:
         self.__payment_list = []
 
 
-"""
+
 COMPLETED_STATUS = STATUSES[-1]     # "Complete": the last stage of StatusModel
 UNPAID = "Unpaid"                   # Order.PAYMENT_STATUS until PaymentModel.complete_payment() runs
 MAX_TITLE_LENGTH = 40
