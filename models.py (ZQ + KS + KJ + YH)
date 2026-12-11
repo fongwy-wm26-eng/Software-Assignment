@@ -415,3 +415,259 @@ class StatusModel(OrderModel):
             order.status = old_status       # undo if the file could not be saved
             raise
         return ""
+
+
+"""
+==========================================================
+PAYMENT ENTITY CLASS
+==========================================================
+"""
+
+class Payment(Record):
+
+    # Price per KG
+    PRICE_PER_KG = {
+        "Washing": 5.00,
+        "Drying": 3.00,
+        "Ironing": 7.00
+    }
+
+    def __init__(self, order_ID, customer_ID, weight, service, active=True):
+
+        self.__order_ID = order_ID
+        self.__customer_ID = customer_ID
+        self.__weight = float(weight)
+        self.__service = service
+        self.__amount = 0.0
+        self.__active = active
+
+        self.calculate_amount()
+
+    def get_id(self):
+        return self.__order_ID
+
+    def get_amount(self):
+        return self.__amount
+
+    def get_customer_id(self):
+        return self.__customer_ID
+
+    def get_service(self):
+        return self.__service
+
+    def get_weight(self):
+        return self.__weight
+
+    def calculate_amount(self):
+
+        if self.__service not in self.PRICE_PER_KG:
+            raise ValueError("Invalid service.")
+
+        price = self.PRICE_PER_KG[self.__service]
+
+        self.__amount = round(self.__weight * price, 2)
+
+        return self.__amount
+
+    def to_dict(self):
+
+        return {
+            "order_ID": self.__order_ID,
+            "customer_ID": self.__customer_ID,
+            "weight": self.__weight,
+            "service": self.__service,
+            "amount": self.__amount,
+            "active": self.__active
+        }
+
+    def is_active(self):
+        return self.__active
+
+    def deactivate(self):
+        self.__active = False
+
+    def __str__(self):
+
+        return (
+            f"{self.__order_ID:<12}"
+            f"{self.__customer_ID:<14}"
+            f"{self.__service:<12}"
+            f"{self.__weight:<10.1f}"
+            f"RM{self.__amount:.2f}"
+        )
+
+
+# ==========================================================
+# PAYMENT MODEL CLASS
+# ==========================================================
+
+class PaymentModel:
+    def __init__(self, filename="order.json"):
+
+        self.__path = os.path.join(DATA_DIR, filename)  #combine file path for after use
+
+
+        # Define temporary list to store Payment objects
+        self.__payment_list = []
+
+
+    # ------------------------------------------------------
+    # Read order.json
+    # ------------------------------------------------------
+
+    def load_orders(self):
+
+        try:
+
+            with open(self.__path, "r") as file:
+                data = json.load(file)
+
+            if not isinstance(data, list):
+                raise DataFileError("Invalid order.json format.")
+
+            return data
+
+        except FileNotFoundError:
+            raise DataFileError("order.json not found.")
+
+        except (json.JSONDecodeError, TypeError):
+            raise DataFileError("order.json is damaged.")
+
+        except OSError:
+            raise DataFileError("Could not read order.json.")
+
+    # ------------------------------------------------------
+    # Check payment status
+    # ------------------------------------------------------
+
+    def is_paid(self, order):
+
+        return order.get("Payment_Status", "Unpaid") != "Unpaid"
+        #return false when status is unpaid
+    # ------------------------------------------------------
+    # Find completed order and create temporary list
+    # ------------------------------------------------------
+
+    def create_payment_list(self, order_ID):
+
+        self.__payment_list = []
+
+        orders = self.load_orders()
+
+        for order in orders:
+
+            if order.get("order_ID") == order_ID:
+
+                if not order.get("active", True):
+                    raise ValueError("This order is inactive.")
+
+                if str(order.get("status", "")).lower() != "complete":
+                    raise ValueError("Order is not completed yet.")
+
+                if self.is_paid(order):
+                    raise ValueError("This order has already been paid.")
+
+                service = order.get("service")
+
+                if service not in Payment.PRICE_PER_KG:
+                    raise ValueError("Invalid service.")
+
+                try:
+                    weight = float(order["weight"])
+                except (ValueError, TypeError, KeyError):
+                    raise ValueError("Invalid order weight.")
+
+                if weight <= 0:
+                    raise ValueError("Invalid order weight.")
+
+                payment = Payment(
+                    order["order_ID"],
+                    order["customer_ID"],
+                    weight,
+                    service
+                )
+
+                self.__payment_list.append(payment)
+
+                return list(self.__payment_list)
+
+        raise ValueError("Order ID not found.")
+
+    # ------------------------------------------------------
+    # Return temporary payment list
+    # ------------------------------------------------------
+
+    def get_payment_list(self):
+
+        return list(self.__payment_list)
+
+    # ------------------------------------------------------
+    # Calculate total amount
+    # ------------------------------------------------------
+
+    def get_total_amount(self):
+
+        total = 0.0
+
+        for payment in self.__payment_list:
+
+            total += payment.get_amount()
+
+        return round(total, 2)
+    
+    # ------------------------------------------------------
+    # Complete single order payment
+    # ------------------------------------------------------
+
+    def complete_payment(self, order_ID):
+
+        if not self.__payment_list:
+            raise ValueError("No payment selected.")
+
+        payment = self.__payment_list[0]
+
+        if payment.get_id() != order_ID:
+            raise ValueError("Payment order ID mismatch.")
+
+        orders = self.load_orders()
+
+        for order in orders:
+
+            if order.get("order_ID") == order_ID:
+
+                if not order.get("active", True):
+                    raise ValueError("This order is inactive.")
+
+                if str(order.get("status", "")).lower() != "complete":
+                    raise ValueError("Order is not completed.")
+
+                if self.is_paid(order):
+                    raise ValueError("This order has already been paid.")
+
+                # Update payment amount
+                order["Payment_Status"] = payment.get_amount()
+
+                try:
+                #w = write mode, clear all and write new/create new one   
+                #auto close file usng with
+                 with open(self.__path, "w") as file:  
+                        json.dump(orders, file, indent=2)
+
+                except OSError:
+                    raise DataFileError(
+                        "Could not update order.json."
+                    )
+
+                # Clear temporary list
+                self.__payment_list = []
+                return payment.get_amount()
+
+        raise ValueError("Order ID not found.")
+
+# ------------------------------------------------------
+# Clear current payment selection
+# ------------------------------------------------------
+
+    def clear_payment(self):
+
+        self.__payment_list = []
