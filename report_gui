@@ -1,11 +1,13 @@
 """summary_app.py - Tkinter screen for the Summary & Reporting module.
 
-Run from the folder that holds models.py and summary_models.py:  python summary_app.py
+Run from the folder that holds models.py:  python summary_app.py
 """
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from models import DataFileError, ReportModel, format_rm
+from models import DataFileError, ReportModel
+
+format_rm = ReportModel.format_rm
 
 PAD = 8
 FONT = ("Segoe UI", 10)
@@ -34,8 +36,17 @@ class SummaryApp(tk.Tk):
         body.rowconfigure(1, weight=2)
         self.build_form(body)
         self.build_table(body)
-        self.text = tk.Text(body, font=("Consolas", 10), state="disabled", wrap="none", height=18)
-        self.text.grid(row=1, column=1, sticky="nsew", pady=(PAD, 0))
+        text_frame = ttk.Frame(body)
+        text_frame.grid(row=1, column=1, sticky="nsew", pady=(PAD, 0))
+        text_frame.rowconfigure(0, weight=1)
+        text_frame.columnconfigure(0, weight=1)
+        self.text = tk.Text(text_frame, font=("Consolas", 10), state="disabled", wrap="none", height=18)
+        self.text.grid(row=0, column=0, sticky="nsew")
+        y_scroll = ttk.Scrollbar(text_frame, orient="vertical", command=self.text.yview)
+        x_scroll = ttk.Scrollbar(text_frame, orient="horizontal", command=self.text.xview)
+        self.text.configure(yscrollcommand=y_scroll.set, xscrollcommand=x_scroll.set)
+        y_scroll.grid(row=0, column=1, sticky="ns")
+        x_scroll.grid(row=1, column=0, sticky="ew")
 
         self.table.bind("<<TreeviewSelect>>", lambda _e: self.show_selected())
         self.search_var.trace_add("write", lambda *_: self.refresh_table())
@@ -199,7 +210,10 @@ def main():
     try:
         model = ReportModel()
     except DataFileError as error:
+        root = tk.Tk()
+        root.withdraw()             # no blank window behind the message box
         messagebox.showerror("Startup error", str(error))
+        root.destroy()
         return
     SummaryApp(model).mainloop()
 
