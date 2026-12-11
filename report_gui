@@ -1,0 +1,209 @@
+"""summary_app.py - Tkinter screen for the Summary & Reporting module.
+
+Run from the folder that holds models.py and summary_models.py:  python summary_app.py
+"""
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from models import DataFileError
+from summary_models import ReportModel, format_rm
+
+PAD = 8
+FONT = ("Segoe UI", 10)
+HEADING_FONT = ("Segoe UI", 12, "bold")
+
+
+class SummaryApp(tk.Tk):
+    """One window: filters and buttons on the left, saved reports and the report text on the right."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+        self.title("Laundry Summary & Reporting")
+        self.geometry("1100x680")
+        self.minsize(900, 560)
+        ttk.Style().theme_use("clam")
+
+        ttk.Label(self, text="Laundry Summary & Reporting", font=HEADING_FONT).pack(anchor="w", padx=PAD, pady=PAD)
+        self.status_bar = tk.StringVar(value="Ready.")
+        ttk.Label(self, textvariable=self.status_bar, font=FONT, relief="sunken", anchor="w").pack(
+            side="bottom", fill="x")
+        body = ttk.Frame(self, padding=PAD)
+        body.pack(fill="both", expand=True)
+        body.columnconfigure(1, weight=1)
+        body.rowconfigure(0, weight=1)
+        body.rowconfigure(1, weight=2)
+        self.build_form(body)
+        self.build_table(body)
+        self.text = tk.Text(body, font=("Consolas", 10), state="disabled", wrap="none", height=18)
+        self.text.grid(row=1, column=1, sticky="nsew", pady=(PAD, 0))
+
+        self.table.bind("<<TreeviewSelect>>", lambda _e: self.show_selected())
+        self.search_var.trace_add("write", lambda *_: self.refresh_table())
+        self.refresh_table()
+        self.show_live()
+
+    # ---- layout
+
+    def add_entry(self, parent, label, row):
+        var = tk.StringVar()
+        ttk.Label(parent, text=label, font=FONT).grid(row=row, column=0, sticky="w", padx=PAD, pady=PAD)
+        ttk.Entry(parent, textvariable=var, font=FONT, width=26).grid(row=row, column=1, sticky="ew", padx=PAD, pady=PAD)
+        return var
+
+    def add_combo(self, parent, label, row, values):
+        var = tk.StringVar(value=values[0])
+        ttk.Label(parent, text=label, font=FONT).grid(row=row, column=0, sticky="w", padx=PAD, pady=PAD)
+        box = ttk.Combobox(parent, textvariable=var, values=values, state="readonly", font=FONT, width=24)
+        box.grid(row=row, column=1, sticky="ew", padx=PAD, pady=PAD)
+        return var, box
+
+    def build_form(self, body):
+        form = ttk.LabelFrame(body, text="Report", padding=PAD)
+        form.grid(row=0, column=0, rowspan=2, sticky="n", padx=(0, PAD))
+        self.title_var = self.add_entry(form, "Report title", 0)
+        self.status_var, self.status_box = self.add_combo(form, "Order status", 1, self.model.status_choices())
+        self.service_var, _ = self.add_combo(form, "Service", 2, self.model.service_choices())
+        for row, (text, command) in enumerate([
+            ("Preview (not saved)", self.preview), ("Save Report", self.save_report),
+            ("Rename Selected", self.rename), ("Delete Selected", self.delete),
+            ("Export Selected (.txt)", self.export), ("Reload Order Data", self.reload_data),
+        ], start=3):
+            ttk.Button(form, text=text, command=command).grid(
+                row=row, column=0, columnspan=2, sticky="ew", padx=PAD, pady=(PAD, 0))
+        self.search_var = self.add_entry(form, "Search saved reports", 9)
+
+    def build_table(self, body):
+        columns = ("ID", "Title", "Status", "Service", "Orders", "Revenue")
+        frame = ttk.Frame(body)
+        frame.grid(row=0, column=1, sticky="nsew")
+        self.table = ttk.Treeview(frame, columns=columns, show="headings", height=6, selectmode="browse")
+        for name in columns:
+            self.table.heading(name, text=name)
+            self.table.column(name, width=120, anchor="w")
+        scrollbar = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scrollbar.set)
+        self.table.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+    # ---- helpers
+
+    def attempt(self, action):
+        """Run a model call; a file problem shows a message box instead of crashing. None means it failed."""
+        try:
+            return action()
+        except DataFileError as error:
+            messagebox.showerror("File error", str(error))
+        return None
+
+    def run(self, action, success_message):
+        """Run a model call that returns "" on success or an error text. True when it worked."""
+        error = self.attempt(action)
+        if error is None:
+            return False
+        if error:
+            messagebox.showerror("Cannot complete action", error)
+            return False
+        self.status_bar.set(success_message)
+        return True
+
+    def selected_id(self):
+        chosen = self.table.selection()
+        return str(self.table.item(chosen[0], "values")[0]) if chosen else None
+
+    def require_selection(self):
+        report_id = self.selected_id()
+        if report_id is None:
+            messagebox.showerror("Nothing selected", "Please select a saved report in the table first.")
+        return report_id
+
+    def show_text(self, text):
+        self.text.configure(state="normal")
+        self.text.delete("1.0", "end")
+        self.text.insert("1.0", text)
+        self.text.configure(state="disabled")
+
+    def show_live(self):
+        """Show the live all-orders summary (nothing saved)."""
+        report = self.attempt(lambda: self.model.preview("Live summary"))
+        if report is not None:
+            self.show_text(report.text())
+
+    def show_selected(self):
+        report = self.model.find(self.selected_id() or "")
+        if report is not None:
+            self.show_text(report.text())
+
+    def refresh_table(self):
+        keep = self.selected_id()
+        self.table.delete(*self.table.get_children())
+        for r in self.model.search(self.search_var.get()):
+            item = self.table.insert("", "end", values=(
+                r.get_id(), r.title, r.status_filter, r.service_filter,
+                r.stats.orders, format_rm(r.stats.revenue_recorded)))
+            if r.get_id() == keep:
+                self.table.selection_set(item)
+
+    # ---- button actions
+
+    def preview(self):
+        report = self.attempt(lambda: self.model.preview(
+            self.title_var.get(), self.status_var.get(), self.service_var.get()))
+        if report is not None:
+            self.show_text(report.text())
+            self.status_bar.set("Preview shown - click Save Report to keep it.")
+
+    def save_report(self):
+        new_id = self.model.next_id()
+        if self.run(lambda: self.model.add_report(
+                self.title_var.get(), self.status_var.get(), self.service_var.get()), "Report saved."):
+            self.title_var.set("")
+            self.refresh_table()
+            self.show_text(self.model.find(new_id).text())
+            self.status_bar.set(f"Report {new_id} saved.")
+
+    def rename(self):
+        report_id = self.require_selection()
+        if report_id is None:
+            return
+        if self.run(lambda: self.model.rename_report(report_id, self.title_var.get()), "Report renamed."):
+            self.refresh_table()
+            self.show_selected()
+
+    def delete(self):
+        report_id = self.require_selection()
+        if report_id is None or not messagebox.askyesno("Delete report", f"Delete report {report_id}?"):
+            return
+        if self.run(lambda: self.model.delete_report(report_id), f"Report {report_id} deleted."):
+            self.refresh_table()
+            self.show_live()
+
+    def export(self):
+        report_id = self.require_selection()
+        if report_id is None:
+            return
+        path = filedialog.asksaveasfilename(initialfile=f"{report_id}.txt", defaultextension=".txt")
+        if not path:    # user cancelled
+            return
+        self.run(lambda: self.model.export_report(report_id, path), f"Report exported to {path}")
+
+    def reload_data(self):
+        if self.run(self.model.reload, "Customer and order data reloaded."):
+            choices = self.model.status_choices()
+            self.status_box.configure(values=choices)
+            if self.status_var.get() not in choices:
+                self.status_var.set("All")
+            self.show_live()
+
+
+def main():
+    try:
+        model = ReportModel()
+    except DataFileError as error:
+        messagebox.showerror("Startup error", str(error))
+        return
+    SummaryApp(model).mainloop()
+
+
+if __name__ == "__main__":
+    main()
