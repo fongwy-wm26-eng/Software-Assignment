@@ -17,12 +17,15 @@ class MainApplication:
     def __init__(self,window):
         self.window = window
         window.title("Waschtracker")
-        Label(window, text="Waschtracker", font=("Comfortaa", 30, "bold")).pack(padx=40, pady=(20,0))
-        Label(window, text="Laundry Assistant", font=("Arial", 10,"italic")).pack(pady=(0,15))
-        Button(window,text="1. Customers", font=("",10), width=25, height=2, command = lambda:self.open_module(CustomerGUI)).pack(pady=5)
-        Button(window,text="2. Orders", font=("", 10), width=25, height=2, command = lambda:self.open_module(LaundryOrderModule)).pack(pady=5)
-        # Other Module Buttons here, MUST USE LAMBDA OR IT WILL AUTO OPEN MODULE ON BUTTON CREATION
-        Button(window, text="Exit", font=("",10), width=25, height =2,command=window.destroy).pack(pady=(6,20))
+        window.config(bg="#CDE1FF")
+        Label(window,bg="#CDE1FF", text="Waschtracker", font=("Comfortaa", 30, "bold")).pack(padx=40, pady=(20,0))
+        Label(window,bg="#CDE1FF", text="Laundry Assistant", font=("Arial", 10,"italic")).pack(pady=(0,15))
+        Button(window,text="1. Customers",bg="#246EC4",fg="#FFFFFF",font=("",10,"bold"), width=25, height=2, command = lambda:self.open_module(CustomerGUI)).pack(pady=5)
+        Button(window,text="2. Orders",bg="#2569E7", fg="#FFFFFF",font=("", 10,"bold"), width=25, height=2, command = lambda:self.open_module(LaundryOrderModule)).pack(pady=5)
+        Button(window,text="3. Order Status",bg="#2552E7", fg="#FFFFFF",font=("",10,"bold"),width=25, height=2,command = lambda:self.open_module()).pack(pady=5)
+        Button(window,text="4. Payments",bg="#3225E7", fg="#FFFFFF",font=("",10,"bold"),width=25, height=2, command = lambda:self.open_module()).pack(pady=5)
+        Button(window,text="5. Report & Summary",bg="#4F25E7", fg="#FFFFFF",font=("",10,"bold"),width=25, height=2, command = lambda:self.open_module()).pack(pady=5)
+        Button(window, text="Exit",bg="#000000", fg="#FFFFFF",font=("",10,"bold"), width=25, height =2,command=window.destroy).pack(pady=(6,20))
 
     def open_module(self,gui_class):
         """ This function runs other gui classes. """
