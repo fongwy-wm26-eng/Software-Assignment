@@ -1,1 +1,439 @@
 
+"""
+summary_models.py - entity and model classes for the Summary & Reporting module.
+Rule: NO tkinter in this file (same rule as models.py).
+
+This module only READS customers and orders, through CustomerModel and
+OrderModel from models.py. It never changes them. Its own saved reports are
+kept in data/report.json: ReportModel.load_from_json() reads that file,
+ReportModel.save_to_json() puts every report record into it, and the screen
+(summary_app.py) never touches a file itself.
+
+To merge into models.py: paste everything below the import lines at the end of
+models.py and delete the import lines.
+"""
+import json
+import os
+from dataclasses import asdict, dataclass
+from datetime import date
+
+from models import (DATA_DIR, STATUSES, CustomerModel, DataFileError, JsonModel, OrderModel, Payment,
+                    Record, clean_text)
+
+# --- Taken from the other modules, so nothing is typed in twice --------------
+COMPLETED_STATUS = STATUSES[-1]     # "Complete": the last stage of StatusModel
+UNPAID = "Unpaid"                   # Order.PAYMENT_STATUS until PaymentModel.complete_payment() runs
+MAX_TITLE_LENGTH = 40
+REPORT_FILE = "report.json"
+PREVIEW_ID = "PREVIEW"
+
+
+"""
+HELPER functions: small calculations shared by the classes below
+"""
+def format_rm(amount):
+    """Show an amount as Malaysian ringgit."""
+    return f"RM {amount:,.2f}"
+
+
+def order_weight(order):
+    """The order's weight as a number (0 when the data file holds something unreadable)."""
+    try:
+        return float(order.weight)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def order_amount(order):
+    """Charge for one order: Payment's price per kg of its service x its weight."""
+    return round(Payment.PRICE_PER_KG.get(order.service, 0.0) * order_weight(order), 2)
+
+
+def is_paid(order):
+    """Same rule as PaymentModel.is_paid(): anything except "Unpaid" counts as paid."""
+    return order.PAYMENT_STATUS != UNPAID
+
+
+def paid_amount(order):
+    """The amount PaymentModel stored when it was paid (it saves the amount in Payment_Status)."""
+    try:
+        return round(float(order.PAYMENT_STATUS), 2)
+    except (TypeError, ValueError):
+        return order_amount(order)      # an older file may just say "Paid"
+
+
+def workload_label(open_orders):
+    """Say how busy the shop is, from the number of orders that are not complete yet."""
+    match open_orders:
+        case 0:
+            return "Clear - no open orders"
+        case 1 | 2 | 3:
+            return "Light"
+        case 4 | 5 | 6 | 7 | 8:
+            return "Busy"
+        case _:
+            return "Very busy"
+
+
+def busiest_service(by_service):
+    """Return (service name, number of orders) for the most ordered service, as a tuple."""
+    best = ("None", 0)
+    for name, (count, _revenue) in by_service.items():
+        if count > best[1]:         # the first service wins a tie
+            best = (name, count)
+    return best
+
+
+"""
+ENTITY classes : one object = one record
+"""
+@dataclass(frozen=True)
+class ReportStats:
+    """The calculated figures of one report (a read-only bundle of numbers)."""
+    customers: int
+    orders: int
+    pending: int
+    completed: int
+    by_status: dict         # status -> number of orders
+    by_service: dict        # service -> [number of orders, revenue]
+    total_kg: float
+    avg_order: float
+    revenue_collected: float    # orders that PaymentModel marked as paid
+    revenue_recorded: float     # every order in the report
+    top_customers: list         # [customer ID, name, amount spent]
+    customers_with_orders: int = 0      # default keeps report.json files saved before this field loadable
+
+    def to_dict(self):
+        return asdict(self)
+
+
+class Report(Record):
+    """One report. A saved report is a snapshot: its figures never change afterwards."""
+
+    def __init__(self, report_id, title, status_filter, service_filter, generated_on, stats, active=True):
+        self.__report_id = report_id
+        self.__title = clean_text(title)
+        self.__status_filter = status_filter
+        self.__service_filter = service_filter
+        self.__generated_on = generated_on
+        self.__stats = stats
+        self.__active = active
+
+    def get_id(self):
+        return self.__report_id
+
+    @property
+    def title(self):
+        return self.__title
+
+    @title.setter
+    def title(self, value):
+        """Only the title may change after a report is saved (the rules are checked in ReportModel)."""
+        self.__title = clean_text(value)
+
+    @property
+    def status_filter(self):
+        return self.__status_filter
+
+    @property
+    def service_filter(self):
+        return self.__service_filter
+
+    @property
+    def generated_on(self):
+        return self.__generated_on
+
+    @property
+    def stats(self):
+        return self.__stats
+
+    @property
+    def is_saved(self):
+        return self.__report_id != PREVIEW_ID
+
+    def to_dict(self):
+        return {
+            "report_id": self.__report_id,
+            "title": self.__title,
+            "status_filter": self.__status_filter,
+            "service_filter": self.__service_filter,
+            "generated_on": self.__generated_on,
+            "stats": self.__stats.to_dict(),
+            "active": self.__active,
+        }
+
+    def is_active(self):
+        return self.__active
+
+    def deactivate(self):
+        self.__active = False
+
+    def text(self):
+        """Lay the report out as plain text (shown on screen and exported)."""
+        s = self.__stats
+        label = f"Report {self.__report_id}" if self.is_saved else "Preview"
+        top_service, top_count = busiest_service(s.by_service)      # unpack the tuple
+        lines = [
+            f"{label} - {self.__title}",
+            f"Status filter: {self.__status_filter}   Service filter: {self.__service_filter}   "
+            f"Generated: {self.__generated_on}",
+            "=" * 56,
+            f"Registered customers:  {s.customers:>4}",
+            f"Customers with orders: {s.customers_with_orders:>4}",
+            f"Total orders:          {s.orders:>4}",
+            f"  Not complete yet:    {s.pending:>4}",
+            f"  Completed:           {s.completed:>4}",
+            f"Workload:              {workload_label(s.pending)}",
+            "",
+            "Orders by status",
+        ]
+        lines += [f"  {name:<18}{count:>4}" for name, count in s.by_status.items()] or ["  (none)"]
+        lines += ["", "By service (orders / revenue)"]
+        lines += [f"  {name:<10}{n:>4}{format_rm(amount):>14}" for name, (n, amount) in s.by_service.items()]
+        lines += [
+            f"Busiest service:       {top_service} ({top_count} orders)",
+            "",
+            f"Total weight:          {s.total_kg:g} kg",
+            f"Average order value:   {format_rm(s.avg_order)}",
+            f"Revenue (collected):   {format_rm(s.revenue_collected)}",
+            f"Revenue (recorded):    {format_rm(s.revenue_recorded)}",
+            "",
+            "Top customers",
+        ]
+        lines += [f"  {cid:<8}{name:<22}{format_rm(amount):>14}" for cid, name, amount in s.top_customers] or ["  (none)"]
+        return "\n".join(lines)
+
+
+"""
+-----------------------------------------------------------------
+MODEL class: the list of reports, the rules, and the JSON file
+-----------------------------------------------------------------
+"""
+class SummaryOrderModel(OrderModel):
+    """OrderModel that also understands the order.json spelling "Payment_status".
+
+    OrderModel.from_dict only looks for "Payment_Status", so with the real data file every
+    order would be read as Unpaid. This class reads either spelling. The report module
+    never saves orders, so nothing is ever written back in a different spelling.
+    """
+
+    def from_dict(self, d):
+        order = super().from_dict(d)
+        if "Payment_Status" not in d and "Payment_status" in d:
+            order.PAYMENT_STATUS = d["Payment_status"]
+        return order
+
+
+class ReportModel(JsonModel):
+    """Report rules and persistence for the report JSON file."""
+
+    def __init__(self, order_model=None):
+        self.order_model = order_model or SummaryOrderModel()
+        self.customer_model = self.order_model.customer_model
+        self.__json_path = os.path.join(DATA_DIR, REPORT_FILE)    # private: only load/save_to_json use it
+        super().__init__(REPORT_FILE)
+
+    # ---------------- reading and writing the JSON file ----------------
+
+    def load_from_json(self):
+        """Read every report record from data/report.json (no file yet means no reports)."""
+        self._records = []
+        try:
+            with open(self.__json_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            for d in data:
+                self._records.append(self.from_dict(d))
+        except FileNotFoundError:
+            pass                        # first run: start with no reports
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            # do not start empty here: the next save would wipe out the saved reports
+            raise DataFileError(REPORT_FILE + " is damaged. Fix or remove it, then try again.")
+        except OSError:
+            raise DataFileError("Could not read " + REPORT_FILE + ".")
+
+    def save_to_json(self):
+        """Put every report record (soft-deleted ones too) into data/report.json."""
+        data = []
+        for record in self._records:
+            data.append(record.to_dict())
+        tmp_path = self.__json_path + ".tmp"        # write a temp file first so a crash never destroys the old file
+        try:
+            os.makedirs(os.path.dirname(self.__json_path), exist_ok=True)
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+            os.replace(tmp_path, self.__json_path)
+        except OSError:
+            raise DataFileError("Could not save " + REPORT_FILE + ". Is it open in another program?")
+
+    def load(self):
+        """JsonModel.__init__() calls load(), so it goes through load_from_json()."""
+        self.load_from_json()
+
+    def save(self):
+        """JsonModel.add() and delete() call save(), so they go through save_to_json()."""
+        self.save_to_json()
+
+    def from_dict(self, d):
+        return Report(
+            d["report_id"],
+            d["title"],
+            d["status_filter"],
+            d["service_filter"],
+            d["generated_on"],
+            ReportStats(**d["stats"]),
+            d.get("active", True),
+        )
+
+    # ---------------- rules ----------------
+
+    def reload(self):
+        """Read the customer and order files again (they may have changed in another screen)."""
+        self.customer_model.load()
+        self.order_model.load()
+        return ""
+
+    def next_id(self):
+        next_num = 1
+        while self.find(f"R{next_num:03d}") is not None:
+            next_num += 1
+            if next_num > 999:
+                return None
+        return f"R{next_num:03d}"
+
+    def status_choices(self):
+        """The stages from StatusModel, for the filter drop-down."""
+        return ["All"] + list(STATUSES)
+
+    def service_choices(self):
+        return ["All"] + list(OrderModel.SERVICES)
+
+    # ONLY VALIDATES TITLE AND FILTERS
+    def validate(self, title, status="All", service="All"):
+        if not title:
+            return "Report title cannot be empty."
+        elif len(title) > MAX_TITLE_LENGTH:
+            return f"Report title cannot be longer than {MAX_TITLE_LENGTH} characters."
+        elif not any(ch.isalnum() for ch in title):
+            return "Report title must contain a letter or a number."
+        elif status not in self.status_choices():
+            return "Please select a valid status."
+        elif service not in self.service_choices():
+            return "Please select a valid service."
+        return ""
+
+    def build_stats(self, status="All", service="All"):
+        """Work out every figure for the active orders that match the filters."""
+        self.reload()       # Status and Payment change order.json, so always start from the latest file
+        orders = [o for o in self.order_model.get_active()
+                  if (status == "All" or o.status == status) and (service == "All" or o.service == service)]
+        completed = [o for o in orders if o.status == COMPLETED_STATUS]
+        paid = [o for o in orders if is_paid(o)]
+        buyers = {o.customer_id for o in orders}        # a set: each customer is counted once
+
+        by_status = {stage: 0 for stage in STATUSES}
+        by_service = {name: [0, 0.0] for name in OrderModel.SERVICES}
+        spend = {}      # customer ID -> total spent
+        for o in orders:
+            amount = order_amount(o)
+            if o.status in by_status:
+                by_status[o.status] += 1
+            entry = by_service.setdefault(o.service, [0, 0.0])
+            entry[0] += 1
+            entry[1] = round(entry[1] + amount, 2)
+            spend[o.customer_id] = round(spend.get(o.customer_id, 0) + amount, 2)
+
+        # biggest spender first; the customer ID breaks a tie
+        top_customers = []
+        for cid, amount in sorted(spend.items(), key=lambda item: (-item[1], item[0]))[:3]:
+            customer = self.customer_model.find(cid)
+            top_customers.append([cid, customer.name if customer else "Unknown", amount])
+
+        revenue_recorded = round(sum(order_amount(o) for o in orders), 2)
+        return ReportStats(
+            customers=len(self.customer_model.get_active()),
+            orders=len(orders),
+            pending=len(orders) - len(completed),
+            completed=len(completed),
+            by_status=by_status,
+            by_service=by_service,
+            total_kg=round(sum(order_weight(o) for o in orders), 2),
+            avg_order=round(revenue_recorded / len(orders), 2) if orders else 0.0,
+            revenue_collected=round(sum(paid_amount(o) for o in paid), 2),
+            revenue_recorded=revenue_recorded,
+            top_customers=top_customers,
+            customers_with_orders=len(buyers),
+        )
+
+    def preview(self, title, status="All", service="All"):
+        """A report that is shown but not saved."""
+        title = clean_text(title) or "Preview"
+        return Report(PREVIEW_ID, title, status, service, date.today().isoformat(),
+                      self.build_stats(status, service))
+
+    def add_report(self, title, status="All", service="All"):
+        title = clean_text(title)
+        error = self.validate(title, status, service)
+        if error:
+            return error
+
+        new_id = self.next_id()
+        if new_id is None:
+            return "Maximum report limit (999) reached."
+
+        report = Report(new_id, title, status, service, date.today().isoformat(),
+                        self.build_stats(status, service))
+        self._records.append(report)        # 1. put the record in the list
+        self.save_to_json()                 # 2. put the list into the JSON file
+        return ""
+
+    def search(self, keyword=""):
+        """Active reports whose ID or title contains the keyword (all of them if it is empty)."""
+        word = clean_text(keyword).lower()
+        found = []
+        for report in self.get_active():
+            if word in report.get_id().lower() or word in report.title.lower():
+                found.append(report)
+        return sorted(found, key=lambda r: r.get_id())
+
+    def rename_report(self, report_id, new_title):
+        report = self.find(report_id)
+        if report is None or not report.is_active():
+            return "Report not found."
+
+        new_title = clean_text(new_title)
+        error = self.validate(new_title)
+        if error:
+            return error
+
+        report.title = new_title
+        self.save_to_json()
+        return ""
+
+    def delete_report(self, report_id):
+        if not self.delete(report_id):      # soft delete: JsonModel.delete() marks it inactive and saves
+            return "Report not found."
+        return ""
+
+    def suggest_filename(self, report_id):
+        """A safe file name for exporting a report, e.g. R001_weekly-report.txt."""
+        report = self.find(report_id)
+        if report is None:
+            return "report.txt"
+        words = []
+        for word in report.title.lower().split():
+            cleaned = "".join(ch for ch in word if ch.isalnum())       # drop symbols such as ! / ?
+            if cleaned:
+                words.append(cleaned)
+        return report.get_id() + "_" + ("-".join(words) or "report") + ".txt"
+
+    def export_report(self, report_id, path):
+        """Write one saved report as a text file."""
+        report = self.find(report_id)
+        if report is None or not report.is_active():
+            return "Report not found."
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(report.text() + "\n")
+        except OSError:
+            raise DataFileError("Could not export to " + os.path.basename(path) + ". Is it open in another program?")
+        return ""
