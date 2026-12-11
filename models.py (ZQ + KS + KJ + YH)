@@ -676,19 +676,6 @@ class PaymentModel:
 
 
 """
-summary_models.py - entity and model classes for the Summary & Reporting module.
-Rule: NO tkinter in this file (same rule as models.py).
-
-This module only READS customers and orders, through CustomerModel and
-OrderModel from models.py. It never changes them. Its own saved reports are
-kept in data/report.json: ReportModel.load_from_json() reads that file,
-ReportModel.save_to_json() puts every report record into it, and the screen
-(summary_app.py) never touches a file itself.
-
-To merge into models.py: paste everything below the import lines at the end of
-models.py and delete the import lines.
-"""
-# --- Taken from the other modules, so nothing is typed in twice --------------
 COMPLETED_STATUS = STATUSES[-1]     # "Complete": the last stage of StatusModel
 UNPAID = "Unpaid"                   # Order.PAYMENT_STATUS until PaymentModel.complete_payment() runs
 MAX_TITLE_LENGTH = 40
