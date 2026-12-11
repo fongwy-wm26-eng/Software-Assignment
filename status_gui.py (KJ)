@@ -10,7 +10,7 @@ from models import STATUSES, DataFileError, StatusModel
 
 LIST_FONT = ("Courier New", 10)
 COLOURS = {"Pending": "darkorange3", "In Progress": "blue",
-           "Ready": "green4", "Completed": "gray40"}
+           "Ready": "green4", "Complete": "gray40"}
 
 
 class StatusGUI:
@@ -147,8 +147,8 @@ class StatusGUI:
             return
         if order.status == "Ready":
             note = "Your laundry is ready for collection."
-        elif order.status == "Completed":
-            note = "This order is completed. Thank you!"
+        elif order.status == "Complete":
+            note = "This order is complete. Thank you!"
         else:
             note = "Your laundry is not ready yet."
         messagebox.showinfo("Order Status",
