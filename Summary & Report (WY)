@@ -1,4 +1,3 @@
-
 """
 summary_models.py - entity and model classes for the Summary & Reporting module.
 Rule: NO tkinter in this file (same rule as models.py).
