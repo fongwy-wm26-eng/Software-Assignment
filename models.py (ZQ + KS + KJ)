@@ -336,7 +336,7 @@ class OrderModel(JsonModel):
 """================================= STATUS TRACKING ================================="""
 
 # tuple: the fixed order every laundry job moves through
-STATUSES = ("Pending", "In Progress", "Ready", "Completed")
+STATUSES = ("Pending", "In Progress", "Ready", "Complete")
 
 
 class StatusModel(OrderModel):
@@ -361,7 +361,7 @@ class StatusModel(OrderModel):
             case "In Progress":
                 return "Ready"
             case "Ready":
-                return "Completed"
+                return "Complete"
             case _:
                 return None
 
