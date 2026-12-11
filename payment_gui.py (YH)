@@ -1,0 +1,417 @@
+
+from tkinter import *
+from tkinter import ttk, messagebox
+from models import PaymentModel         #Import model.py to use the class
+
+
+class PaymentGUI:
+
+    def __init__(self):
+
+        self.payment_model = PaymentModel()
+
+        self.window = Tk()
+        self.window.title("Laundry Assistant - Payment")
+        self.window.geometry("950x520")
+        self.window.configure(bg="white")
+        self.window.resizable(False, False)
+
+        # Variables
+        self.order_ID = StringVar()
+        self.customer_ID = StringVar()
+        self.service = StringVar()
+        self.weight = StringVar()
+        self.amount = StringVar()
+        self.payment_method = StringVar(value="Cash")
+        self.payment_type = StringVar(value="Full Payment")
+
+        self.create_widgets()
+        self.display_orders()
+
+        self.window.mainloop()
+
+    #-------------------------------
+    # GUI DESIGN
+    #-------------------------------
+
+    def create_widgets(self):
+
+        # Main title
+        Label(
+            self.window,
+            text="Payment Management",
+            font=("Arial", 20, "bold"),
+            bg="white"
+        ).pack(pady=15)
+
+        # Left frame
+        left_frame = Frame(
+            self.window,
+            bg="white"
+        )
+        left_frame.place(x=15, y=75, width=340, height=410)
+
+        # Right frame
+        right_frame = Frame(
+            self.window,
+            bg="white"
+        )
+        right_frame.place(x=370, y=75, width=565, height=410)
+
+        # ------------------------------
+        # LEFT SIDE - PAYMENT DETAILS (Button and label staff)
+        # ------------------------------
+
+        Label(
+            left_frame,
+            text="Order ID:",
+            bg="white",
+            font=("Arial", 11)
+        ).place(x=5, y=10)
+
+        Entry(
+            left_frame,
+            textvariable=self.order_ID,
+            width=23,
+            font=("Arial", 11)
+        ).place(x=125, y=10)
+
+        Label(
+            left_frame,
+            text="Customer ID:",
+            bg="white",
+            font=("Arial", 11)
+        ).place(x=5, y=55)
+
+        Entry(
+            left_frame,
+            textvariable=self.customer_ID,
+            width=23,
+            state="readonly",
+            font=("Arial", 11)
+        ).place(x=125, y=55)
+
+        Label(
+            left_frame,
+            text="Service:",
+            bg="white",
+            font=("Arial", 11)
+        ).place(x=5, y=100)
+
+        Entry(
+            left_frame,
+            textvariable=self.service,
+            width=23,
+            state="readonly",
+            font=("Arial", 11)
+        ).place(x=125, y=100)
+
+        Label(
+            left_frame,
+            text="Weight (kg):",
+            bg="white",
+            font=("Arial", 11)
+        ).place(x=5, y=145)
+
+        Entry(
+            left_frame,
+            textvariable=self.weight,
+            width=23,
+            state="readonly",
+            font=("Arial", 11)
+        ).place(x=125, y=145)
+
+        Label(
+            left_frame,
+            text="Amount (RM):",
+            bg="white",
+            font=("Arial", 11)
+        ).place(x=5, y=190)
+
+        Entry(
+            left_frame,
+            textvariable=self.amount,
+            width=23,
+            state="readonly",
+            font=("Arial", 11)
+        ).place(x=125, y=190)
+
+        Label(
+            left_frame,
+            text="Payment Method:",
+            bg="white",
+            font=("Arial", 11)
+        ).place(x=5, y=235)
+
+        Entry(
+            left_frame,
+            textvariable=self.payment_method,
+            width=23,
+            state="readonly",
+            font=("Arial", 11)
+        ).place(x=125, y=235)
+
+        Label(
+            left_frame,
+            text="Payment Type:",
+            bg="white",
+            font=("Arial", 11)
+        ).place(x=5, y=280)
+
+        Entry(
+            left_frame,
+            textvariable=self.payment_type,
+            width=23,
+            state="readonly",
+            font=("Arial", 11)
+        ).place(x=125, y=280)
+
+        # Buttons
+        Button(
+            left_frame,
+            text="Search",
+            width=12,
+            bg="#62ff00",
+            command=self.search_order
+        ).place(x=15, y=330)
+
+        Button(
+            left_frame,
+            text="Confirm Payment",
+            width=16,
+            bg="#62cbff",
+            command=self.confirm_payment
+        ).place(x=175, y=330)
+
+        Button(
+            left_frame,
+            text="Clear",
+            width=12,
+            bg="#eeeeee",
+            command=self.clear
+        ).place(x=15, y=375)
+
+        # ------------------------------
+        # RIGHT SIDE - ORDER LIST
+        # ------------------------------
+
+        Label(
+            right_frame,
+            text="Completed Orders - Unpaid",
+            font=("Arial", 13, "bold"),
+            bg="white"
+        ).pack(pady=5)
+
+        columns = (
+            "Order ID",
+            "Customer ID",
+            "Service",
+            "Weight",
+            "Amount"
+        )
+
+        self.order_table = ttk.Treeview(
+            right_frame,
+            columns=columns,
+            show="headings",
+            height=16
+        )
+
+        self.order_table.heading("Order ID", text="Order ID")
+        self.order_table.heading("Customer ID", text="Customer ID")
+        self.order_table.heading("Service", text="Service")
+        self.order_table.heading("Weight", text="Weight")
+        self.order_table.heading("Amount", text="Amount (RM)")
+
+        self.order_table.column("Order ID", width=85)
+        self.order_table.column("Customer ID", width=95)
+        self.order_table.column("Service", width=110)
+        self.order_table.column("Weight", width=75)
+        self.order_table.column("Amount", width=105)
+
+        self.order_table.pack(fill=BOTH, expand=True, pady=5)
+
+        self.order_table.bind(
+            "<<TreeviewSelect>>", #Triggerred when select a row in menu
+            self.select_order
+        )
+
+    # ==============================
+    # DISPLAY AVAILABLE ORDERS
+    # ==============================
+
+    def display_orders(self):
+
+        for item in self.order_table.get_children():
+            self.order_table.delete(item)    #insert newest data when reopen by reading and delete again
+
+        try:
+
+            orders = self.payment_model.load_orders()
+
+            rates = {
+                "Washing": 5.00,
+                "Drying": 3.00,
+                "Ironing": 7.00
+            }
+
+            for order in orders:
+
+                if (
+                    order.get("active", True)
+                    and order.get("status") == "Complete"
+                    and not self.payment_model.is_paid(order) #return true false in model.py
+                    and order.get("service") in rates
+                ):
+
+                    total = order["weight"] * rates[order["service"]]
+
+                    self.order_table.insert(
+                        "",
+                        END,           #insert row at the end of table
+                        values=(
+                            order["order_ID"],
+                            order["customer_ID"],
+                            order["service"],
+                            order["weight"],
+                            f"{total:.2f}"
+                        )
+                    )
+
+        except Exception as e:
+
+            messagebox.showerror(
+                "Error",
+                str(e)
+            )
+
+    # ==============================
+    # SELECT ORDER FROM TABLE
+    # ==============================
+
+    def select_order(self, event):
+
+        selected = self.order_table.selection() #get the row user selected
+
+        if selected:        #check again
+
+            values = self.order_table.item(     #get ietm
+                selected[0],                    #get order ID
+                "values"
+            )
+
+            self.order_ID.set(values[0])        #auto fill order ID in entry field
+            self.search_order()                 #search
+
+    # ==============================
+    # SEARCH ORDER
+    # ==============================
+
+    def search_order(self):
+
+        order_ID = self.order_ID.get().strip()
+
+        if not order_ID:
+
+            messagebox.showwarning(
+                "Warning",
+                "Please enter Order ID."
+            )
+            return
+
+        try:
+
+            payment_list = self.payment_model.create_payment_list(
+                order_ID
+            )
+
+            if not payment_list:
+
+                raise ValueError("No eligible order found.")
+
+            payment = payment_list[0]
+
+            self.customer_ID.set(payment.get_customer_id())
+            self.service.set(payment.get_service())
+            self.weight.set(payment.get_weight())
+            self.amount.set(f"{payment.get_amount():.2f}")
+
+        except Exception as e:
+
+            messagebox.showerror(
+                "Search Failed",
+                str(e)
+            )
+
+            self.payment_model.cancel_payment()
+
+    # ==============================
+    # CONFIRM PAYMENT
+    # ==============================
+
+    def confirm_payment(self):
+
+        order_ID = self.order_ID.get().strip()
+
+        if not order_ID:
+
+            messagebox.showwarning(
+                "Warning",
+                "Please search an order first."
+            )
+            return
+
+        if not self.payment_model.get_payment_list():
+
+            messagebox.showwarning(
+                "Warning",
+                "Please search an eligible order first."
+            )
+            return
+
+        confirm = messagebox.askyesno(
+            "Confirm Payment",
+            "Confirm Cash Full Payment?\n\n"
+            f"Amount: RM {self.amount.get()}"
+        )
+
+        if confirm:
+
+            try:
+
+                amount = self.payment_model.complete_payment(order_ID)
+
+                messagebox.showinfo(
+                    "Payment Successful",
+                    f"Payment completed successfully!\n\n"
+                    f"Order ID: {order_ID}\n"
+                    f"Amount: RM {amount:.2f}"
+                )
+
+                self.clear()
+                self.display_orders()
+
+            except Exception as e:
+
+                messagebox.showerror(
+                    "Payment Failed",
+                    str(e)
+                )
+
+    # ==============================
+    # CLEAR FIELDS
+    # ==============================
+
+    def clear(self):
+
+        self.payment_model.clear_payment()
+
+        self.order_ID.set("")
+        self.customer_ID.set("")
+        self.service.set("")
+        self.weight.set("")
+        self.amount.set("")
+
+
+# Start GUI
+PaymentGUI()
