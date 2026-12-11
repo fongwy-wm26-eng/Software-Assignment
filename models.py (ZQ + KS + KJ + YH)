@@ -6,6 +6,8 @@ Rule   : NO tkinter in this file. Models store data and check rules; they never 
 import json
 import os
 from abc import ABC, abstractmethod
+from dataclasses import asdict, dataclass
+from datetime import date
 
 # File directory
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -686,14 +688,6 @@ ReportModel.save_to_json() puts every report record into it, and the screen
 To merge into models.py: paste everything below the import lines at the end of
 models.py and delete the import lines.
 """
-import json
-import os
-from dataclasses import asdict, dataclass
-from datetime import date
-
-from models import (DATA_DIR, STATUSES, CustomerModel, DataFileError, JsonModel, OrderModel, Payment,
-                    Record, clean_text)
-
 # --- Taken from the other modules, so nothing is typed in twice --------------
 COMPLETED_STATUS = STATUSES[-1]     # "Complete": the last stage of StatusModel
 UNPAID = "Unpaid"                   # Order.PAYMENT_STATUS until PaymentModel.complete_payment() runs
