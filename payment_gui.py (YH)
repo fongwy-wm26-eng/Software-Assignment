@@ -1,4 +1,3 @@
-
 from tkinter import *
 from tkinter import ttk, messagebox
 from models import PaymentModel         #Import model.py to use the class
@@ -13,7 +12,7 @@ class PaymentGUI:
         self.window = Tk()
         self.window.title("Laundry Assistant - Payment")
         self.window.geometry("950x520")
-        self.window.configure(bg="white")
+        self.window.configure(bg="#CDE1FF")
         self.window.resizable(False, False)
 
         # Variables
@@ -47,14 +46,14 @@ class PaymentGUI:
         # Left frame
         left_frame = Frame(
             self.window,
-            bg="white"
+            bg="#CDE1FF"
         )
         left_frame.place(x=15, y=75, width=340, height=410)
 
         # Right frame
         right_frame = Frame(
             self.window,
-            bg="white"
+            bg="#CDE1FF"
         )
         right_frame.place(x=370, y=75, width=565, height=410)
 
