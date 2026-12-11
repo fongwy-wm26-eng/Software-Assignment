@@ -182,7 +182,7 @@ class SummaryApp(tk.Tk):
         report_id = self.require_selection()
         if report_id is None:
             return
-        path = filedialog.asksaveasfilename(initialfile=f"{report_id}.txt", defaultextension=".txt")
+        path = filedialog.asksaveasfilename(initialfile=self.model.suggest_filename(report_id), defaultextension=".txt")
         if not path:    # user cancelled
             return
         self.run(lambda: self.model.export_report(report_id, path), f"Report exported to {path}")
