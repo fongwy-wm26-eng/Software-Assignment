@@ -5,8 +5,7 @@ Run from the folder that holds models.py and summary_models.py:  python summary_
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from models import DataFileError
-from summary_models import ReportModel, format_rm
+from models import DataFileError, ReportModel, format_rm
 
 PAD = 8
 FONT = ("Segoe UI", 10)
