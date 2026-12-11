@@ -1,0 +1,335 @@
+"""
+models.py - entity classes and model classes for Laundry Assistant App.
+Author : Wong Zi Quan (26WMD09464)
+Rule   : NO tkinter in this file. Models store data and check rules; they never draw anything.
+"""
+import json
+import os
+from abc import ABC, abstractmethod
+
+# File directory
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+
+# Custom error handling for failed file operations.
+class DataFileError(Exception):
+    """Raised when a JSON data file cannot be read or written."""
+
+def clean_text(text):
+    return " ".join(text.split())
+
+"""
+ENTITY classes : one object = one record
+"""
+# Abstract class (Restrictions)
+class Record(ABC):
+    @abstractmethod
+    def get_id(self):
+        pass
+
+    @abstractmethod
+    def to_dict(self):
+        pass
+
+    @abstractmethod
+    def is_active(self):
+        pass
+
+    @abstractmethod
+    def deactivate(self):
+        pass
+
+# ONE customer I need to register
+class Customer(Record):
+    def __init__(self,cust_id,name,contact,active=True):
+        self.__cust_id = cust_id
+        self.name = name
+        self.contact = contact
+        self.__active = active
+
+    def get_id(self):
+        return self.__cust_id
+
+    def to_dict(self):
+        """ Translates (self) from an object to dictionary."""
+        return {"cust_id": self.__cust_id, "name": self.name, "contact": self.contact, "active": self.__active}
+
+    def is_active(self):
+        return self.__active
+
+    def deactivate(self):
+        self.__active = False
+
+    def __str__(self):
+        """ Translates (self) from an object to string format for printing"""
+        return f"{self.__cust_id:<10}{self.name:<32}{self.contact}"
+    
+        
+class Order(Record):
+    """One laundry order record."""
+    def __init__(self,order_ID,customer_ID,weight,service,status="Pending",PAYMENT_STATUS = "Unpaid",active=True):
+        self.__order_ID = order_ID
+        self.__customer_ID = customer_ID
+        self.weight = weight
+        self.service = service
+        self.status = status
+        self.PAYMENT_STATUS = PAYMENT_STATUS
+        self.__active = active
+
+    def get_id(self):
+        return self.__order_ID
+
+    @property
+    def customer_id(self):
+        return self.__customer_ID
+
+    def to_dict(self):
+        return {
+            "order_ID": self.__order_ID,
+            "customer_ID": self.__customer_ID,
+            "weight": self.weight,
+            "service": self.service,
+            "status": self.status,
+            "active": self.__active,
+            "Payment_Status": self.PAYMENT_STATUS
+        }
+
+    def is_active(self):
+        return self.__active
+
+    def deactivate(self):
+        self.__active = False
+
+    def update_details(self, customer_id, weight, service):
+        self.__customer_ID = customer_id
+        self.weight = weight
+        self.service = service
+
+
+""" 
+----------------------------------------------------------------- 
+MODEL classes: the list of records, the rules, and the JSON file
+-----------------------------------------------------------------
+""" 
+class JsonModel(ABC):
+    """Abstract parent of every model: keeps a list of records and saves it in one JSON file."""
+
+    def __init__(self, filename):
+        self.__path = os.path.join(DATA_DIR, filename)              # private: only load() and save() use it
+        self._records = [] # Single Underscore is purely Visual     # protected: child classes still can use it
+        self.load()
+
+    @abstractmethod
+    def from_dict(self, d):
+        """Translates one dictionary back into an object. Each child class must write this in their own way."""
+        pass
+
+    def get_all(self):
+        """Return a copy of the list, so screens can't add or remove records behind the model's back."""
+        return list(self._records)
+
+    
+    def get_active(self):
+        """ Similar to get_all but only get active customers and puts them into a list."""
+        active_list = []
+        for record in self._records:
+            if record.is_active():
+                active_list.append(record)
+        return active_list
+
+    def load(self):
+        """Read every record from the JSON file."""
+        self._records = []
+        try:
+            with open(self.__path) as f:
+                data = json.load(f)
+            for d in data:
+                self._records.append(self.from_dict(d))
+        except FileNotFoundError:
+            pass                        # first run: no file yet, so start with no records and let it continue
+        except (json.JSONDecodeError, KeyError, TypeError):
+            # don't start empty here: the next save would wipe out the user's data
+            raise DataFileError(os.path.basename(self.__path) + " is damaged. Fix or remove it, then try again.")
+
+    def save(self):
+        """Write every record into the JSON file, replacing the old file."""
+        data = []
+        for record in self._records:
+            data.append(record.to_dict())       # works for Customer AND Order: polymorphism
+        try:
+            os.makedirs(os.path.dirname(self.__path), exist_ok=True)
+            with open(self.__path, "w") as f:
+                json.dump(data, f, indent=2)
+        except OSError:
+            raise DataFileError("Could not save " + os.path.basename(self.__path) + ". Is it open in another program?")
+
+    def find(self, record_id):
+        """Return the record with this ID, or None if there is none."""
+        for record in self._records:
+            if record.get_id() == record_id:
+                return record
+        return None
+
+    def add(self, record):
+        self._records.append(record)
+        self.save()
+
+    def delete(self, record_id):
+        """Soft deletes record with this ID. Return True if "Active" record was found."""
+        record = self.find(record_id)
+        if record is None or not record.is_active():
+            return False
+        record.deactivate()
+        self.save()
+        return True
+    
+
+"""================================= CLASSES FOR A LIST OF RECORDS ================================="""
+
+class CustomerModel(JsonModel):
+    """ This is the rules for Customers FILE!!! """
+
+    def __init__(self):
+        super().__init__("customer.json")
+
+    def from_dict(self,d):
+        return  Customer(d["cust_id"], d["name"], d["contact"],d.get("active", True))
+
+    def next_id(self):
+        next_num = 1
+        while self.find(f"C{next_num:03d}") is not None:
+            next_num += 1
+            if next_num > 999:
+                return None
+        return f"C{next_num:03d}"
+
+    # ONLY VALIDATES NAME AND CONTACT
+    def validate(self,name,contact):
+        if not name:
+            return "Customer name cannot be empty."
+        elif not name.replace(" ","").isalpha():
+            return "Customer name can only contain letters and spaces."
+        elif not contact:
+            return "Contact field cannot be empty."
+        # Checks both is number AND if the contact is between 9 and 11 digit long
+        elif not contact.isdigit() or not (9 <= len(contact) <= 11):
+            return "Contact must be 9 to 11 digits."
+        else:
+            return ""
+
+    def add_customer(self, name, contact):
+        name = clean_text(name)
+        # Removes dashes and spaces
+        contact = clean_text(contact).replace("-","").replace(" ","")
+
+        error = self.validate(name,contact)
+        if error:
+            return error
+
+        new_id = self.next_id()
+        if new_id is None:
+            return "Maximum customer limit(999) reached."
+
+        self.add(Customer(new_id,name,contact))
+        return ""
+
+    def update_customer(self,cust_id,name,contact):
+        customer = self.find(cust_id)
+        if not customer or not customer.is_active():
+            return "Customer not found."
+
+        name = clean_text(name)
+        contact = clean_text(contact).replace("-","").replace(" ","")
+
+        error = self.validate(name,contact)
+        if error:
+            return error
+
+        customer.name = name
+        customer.contact = contact
+        self.save()
+        return ""
+
+    def delete_customer(self, cust_id):
+        if not self.delete(cust_id):
+            return "Customer not found."
+        return ""
+
+
+
+class OrderModel(JsonModel):
+    """Order rules and persistence for the order JSON file."""
+
+    SERVICES = ("Washing", "Drying", "Ironing")
+
+    def __init__(self, customer_model=None):
+        self.customer_model = customer_model or CustomerModel()
+        super().__init__("order.json")
+
+    def from_dict(self, d):
+        return Order(
+            d["order_ID"],
+            d["customer_ID"],
+            d["weight"],
+            d["service"],
+            d.get("status", "Pending"),
+            d.get("Payment_Status", "Unpaid"),
+            d.get("active", True),
+        )
+
+    def next_id(self):
+        highest = 0
+        for record in self._records:
+            order_id = record.get_id()
+            if order_id.startswith("O") and order_id[1:].isdigit():
+                highest = max(highest, int(order_id[1:]))
+        if highest >= 999:
+            return None
+        return f"O{highest + 1:03d}"
+
+    def validate(self, customer_id, weight, service):
+        customer = self.customer_model.find(customer_id)
+        if customer is None or not customer.is_active():
+            return "Customer not found."
+
+        try:
+            weight = float(weight)
+        except (TypeError, ValueError):
+            return "Weight must be 0.1 - 99.9 with at most 1 decimal place."
+        if not 0.1 <= weight <= 99.9 or round(weight, 1) != weight:
+            return "Weight must be 0.1 - 99.9 with at most 1 decimal place."
+
+        if service not in self.SERVICES:
+            return "Please select a valid service."
+        return ""
+
+    def add_order(self, customer_id, weight, service):
+        error = self.validate(customer_id, weight, service)
+        if error:
+            return error
+
+        order_id = self.next_id()
+        if order_id is None:
+            return "Maximum order limit (999) reached."
+        self.add(Order(order_id, customer_id, float(weight), service))
+        return ""
+
+    def update_order(self, order_id, customer_id, weight, service):
+        order = self.find(order_id)
+        if order is None or not order.is_active():
+            return "Order not found."
+
+        error = self.validate(customer_id, weight, service)
+        if error:
+            return error
+
+        order.update_details(customer_id, float(weight), service)
+        self.save()
+        return ""
+
+    def delete_order(self, order_id):
+        if not self.delete(order_id):
+            return "Order not found."
+        return ""
+
+    
