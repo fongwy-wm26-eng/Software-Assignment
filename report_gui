@@ -23,8 +23,17 @@ class SummaryApp(tk.Tk):
         self.title("Laundry Summary & Reporting")
         self.geometry("1100x680")
         self.minsize(900, 560)
-        ttk.Style().theme_use("clam")
+        self.configure(bg="#CDE1FF")  # 主窗口背景色
 
+        style = ttk.Style(self)
+        style.theme_use("clam")
+
+        style.configure("TFrame", background="#CDE1FF")
+        style.configure("TLabel", background="#CDE1FF", foreground="#222222")
+        style.configure("TLabelframe", background="#CDE1FF", foreground="#222222")
+        style.configure("TLabelframe.Label", background="#CDE1FF", foreground="#222222")
+
+        
         ttk.Label(self, text="Laundry Summary & Reporting", font=HEADING_FONT).pack(anchor="w", padx=PAD, pady=PAD)
         self.status_bar = tk.StringVar(value="Ready.")
         ttk.Label(self, textvariable=self.status_bar, font=FONT, relief="sunken", anchor="w").pack(
@@ -40,7 +49,7 @@ class SummaryApp(tk.Tk):
         text_frame.grid(row=1, column=1, sticky="nsew", pady=(PAD, 0))
         text_frame.rowconfigure(0, weight=1)
         text_frame.columnconfigure(0, weight=1)
-        self.text = tk.Text(text_frame, font=("Consolas", 10), state="disabled", wrap="none", height=18)
+        self.text = tk.Text(text_frame, font=("Consolas", 10), state="disabled", wrap="none", height=18, bg="#FFFFFF", fg="#222222")
         self.text.grid(row=0, column=0, sticky="nsew")
         y_scroll = ttk.Scrollbar(text_frame, orient="vertical", command=self.text.yview)
         x_scroll = ttk.Scrollbar(text_frame, orient="horizontal", command=self.text.xview)
